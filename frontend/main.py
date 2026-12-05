@@ -8,6 +8,7 @@ import sys
 import uuid
 from collections.abc import AsyncGenerator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import vertexai
 from fastapi import FastAPI, Request
@@ -28,10 +29,13 @@ except ImportError:
     modelarmor_v1 = None
     ClientOptions = None
 
+if TYPE_CHECKING:
+    from google.cloud.modelarmor_v1 import ModelArmorClient
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-_modelarmor_client: "modelarmor_v1.ModelArmorClient | None" = None
+_modelarmor_client: "ModelArmorClient | None" = None
 
 AGENT_RESOURCE_NAME = os.environ.get("AGENT_RESOURCE_NAME")
 GCP_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT")
@@ -165,6 +169,7 @@ class SectionParser:
 def _screen_prompt_sync(prompt: str) -> bool:
     """Returns True if prompt is safe, False if blocked. Runs in thread executor."""
     assert _modelarmor_client is not None
+    assert modelarmor_v1 is not None
     request = modelarmor_v1.SanitizeUserPromptRequest(
         name=MODEL_ARMOR_TEMPLATE,
         user_prompt_data=modelarmor_v1.DataItem(text=prompt),
