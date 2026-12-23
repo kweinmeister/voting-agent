@@ -6,17 +6,23 @@ name: Deploy
     branches: [main]
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   # Detect which parts of the codebase changed to avoid unnecessary deploys.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       agent: ${{ steps.filter.outputs.agent }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -43,33 +49,36 @@ jobs:
 
     env:
       REGION: us-central1
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       IMAGE: us-central1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/voting-agent/voting-agent-frontend:${{ github.sha }}  # yamllint disable-line rule:line-length
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.GHA_SERVICE_ACCOUNT }}
 
-      - uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Build and push container image
         run: |
           gcloud builds submit . \
-            --tag=${{ env.IMAGE }} \
-            --project=${{ vars.GCP_PROJECT_ID }} \
+            --tag="$IMAGE" \
+            --project="$GCP_PROJECT_ID" \
             --suppress-logs \
             --quiet
 
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy voting-agent-frontend \
-            --image=${{ env.IMAGE }} \
-            --region=${{ env.REGION }} \
-            --project=${{ vars.GCP_PROJECT_ID }} \
+            --image="$IMAGE" \
+            --region="$REGION" \
+            --project="$GCP_PROJECT_ID" \
             --quiet
 
   # ── Agent: redeploy Agent Runtime via agents-cli ────────────────────────────
@@ -85,18 +94,20 @@ jobs:
       agent_resource_name: ${{ steps.get-agent-id.outputs.agent_resource_name }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.GHA_SERVICE_ACCOUNT }}
 
-      - uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       # yamllint disable rule:line-length
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         # yamllint enable rule:line-length
         with:
           python-version: "3.11"
@@ -114,16 +125,19 @@ jobs:
           import json
           print(json.load(open('deployment_metadata.json'))['remote_agent_runtime_id'])
           ")
-          echo "agent_resource_name=$AGENT_ID" >> $GITHUB_OUTPUT
+          echo "agent_resource_name=$AGENT_ID" >> "$GITHUB_OUTPUT"
 
       # yamllint disable rule:line-length
       - name: Wire new Agent Runtime ID into Cloud Run
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          AGENT_RESOURCE_NAME: ${{ steps.get-agent-id.outputs.agent_resource_name }}
         run: |
-          echo "New agent resource: ${{ steps.get-agent-id.outputs.agent_resource_name }}"
+          echo "New agent resource: $AGENT_RESOURCE_NAME"
           gcloud run services update voting-agent-frontend \
             --region=us-central1 \
-            --project=${{ vars.GCP_PROJECT_ID }} \
-            --update-env-vars=AGENT_RESOURCE_NAME=${{ steps.get-agent-id.outputs.agent_resource_name }} \
+            --project="$GCP_PROJECT_ID" \
+            --update-env-vars="AGENT_RESOURCE_NAME=$AGENT_RESOURCE_NAME" \
             --quiet
       # yamllint enable rule:line-length
 
@@ -138,16 +152,18 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.GHA_SERVICE_ACCOUNT }}
 
       # yamllint disable rule:line-length
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         # yamllint enable rule:line-length
         with:
           python-version: "3.11"
