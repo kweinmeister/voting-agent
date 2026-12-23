@@ -111,6 +111,7 @@ jobs:
         # yamllint enable rule:line-length
         with:
           python-version: "3.11"
+          enable-cache: true
 
       - name: Install agents-cli
         run: uv tool install google-agents-cli
@@ -167,6 +168,7 @@ jobs:
         # yamllint enable rule:line-length
         with:
           python-version: "3.11"
+          enable-cache: true
 
       - name: Install eval dependencies
         run: uv sync --extra eval

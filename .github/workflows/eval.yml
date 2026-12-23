@@ -38,6 +38,7 @@ jobs:
         # yamllint enable rule:line-length
         with:
           python-version: "3.11"
+          enable-cache: true
 
       - name: Install eval dependencies
         run: uv sync --extra eval
