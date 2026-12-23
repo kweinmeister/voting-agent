@@ -21,7 +21,7 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "uvicorn>=0.52.0",
 ]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.14"
 
 
 [dependency-groups]
@@ -46,7 +46,7 @@ lint = [
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = [
@@ -66,7 +66,7 @@ known-first-party = ["app", "frontend"]
 
 [tool.ty]
 [tool.ty.environment]
-python-version = "3.11"
+python-version = "3.14"
 
 [tool.ty.src]
 exclude = [".venv/**"]

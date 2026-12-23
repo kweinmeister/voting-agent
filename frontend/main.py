@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-_modelarmor_client: "ModelArmorClient | None" = None
+_modelarmor_client: ModelArmorClient | None = None
 
 AGENT_RESOURCE_NAME = os.environ.get("AGENT_RESOURCE_NAME")
 GCP_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT")
@@ -68,7 +68,7 @@ def _agent_location() -> str:
         parts = AGENT_RESOURCE_NAME.split("/")
         try:
             return parts[parts.index("locations") + 1]
-        except (ValueError, IndexError):
+        except ValueError, IndexError:
             pass
     return GCP_LOCATION
 
@@ -193,7 +193,7 @@ async def screen_prompt(prompt: str) -> bool:
         return True
 
 
-async def stream_locally(prompt: str) -> AsyncGenerator[str, None]:
+async def stream_locally(prompt: str) -> AsyncGenerator[str]:
     """Run the agent in-process using ADK Runner (local dev)."""
     from app.agent import root_agent  # imported here to avoid circular issues
 
@@ -225,7 +225,7 @@ async def stream_locally(prompt: str) -> AsyncGenerator[str, None]:
     yield f"data: {json.dumps({'type': 'complete'})}\n\n"
 
 
-async def stream_from_agent_runtime(prompt: str) -> AsyncGenerator[str, None]:
+async def stream_from_agent_runtime(prompt: str) -> AsyncGenerator[str]:
     """Call a deployed Agent Runtime resource and stream events."""
     from vertexai import agent_engines
 
@@ -288,7 +288,7 @@ async def stream_from_agent_runtime(prompt: str) -> AsyncGenerator[str, None]:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 
 @app.post("/feedback")
@@ -333,7 +333,7 @@ async def stream_voting(prompt: str) -> StreamingResponse:
     if not await screen_prompt(prompt):
         logger.info("Model Armor blocked prompt: %.80s...", prompt)
 
-        async def blocked_gen() -> AsyncGenerator[str, None]:
+        async def blocked_gen() -> AsyncGenerator[str]:
             yield f"data: {json.dumps({'type': 'blocked', 'message': 'Your prompt was flagged by our content policy. Please rephrase and try again.'})}\n\n"
 
         return StreamingResponse(blocked_gen(), media_type="text/event-stream")
